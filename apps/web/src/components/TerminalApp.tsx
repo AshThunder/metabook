@@ -260,6 +260,35 @@ export function TerminalApp({ initialData, initialConfig = {} }: TerminalAppProp
     setActiveTab('superteam')
   }, [])
 
+  // Support /desk/[slug] -> /?traders=...&factorHedge=... handoff purely client-side
+  // so `/` stays 100% ISR Edge-cacheable (`revalidate = 120`) with zero cold SSR opt-out!
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return
+    const sp = new URLSearchParams(window.location.search)
+    const patch: Partial<MetabookConfig> = {}
+    const rawTraders = sp.get('traders')
+    if (rawTraders) {
+      const ids = rawTraders
+        .split(',')
+        .map((s) => Number.parseInt(s.trim(), 10))
+        .filter((n) => Number.isInteger(n) && n > 0)
+      if (ids.length > 0) patch.customTraderIds = ids
+    }
+    const rawHedge = sp.get('factorHedge')
+    if (rawHedge === '1' || rawHedge === 'true') patch.factorHedgeEnabled = true
+    if (rawHedge === '0' || rawHedge === 'false') patch.factorHedgeEnabled = false
+    if (Object.keys(patch).length > 0) {
+      setConfig((prev) => ({ ...prev, ...patch }))
+      void fetchMetabook({
+        nextConfig: patch,
+        nextMode: initialData.provenance.centaurMode,
+        nextByokKey: null,
+        nextPortfolioUsd: initialData.adapters.portfolioUsd || 100_000,
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Keyboard shortcuts 1..5 to switch workspaces cleanly
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

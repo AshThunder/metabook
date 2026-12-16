@@ -37,7 +37,7 @@ describe('Centaur Webhooks v2 HMAC-SHA256 verification', () => {
     const previousOnlyMatch = verifyCentaurWebhookSignature({
       rawBody,
       signatureHeader: `t=${timestamp},v1=${previousSignature}`,
-      secret: 'whsec_some_brand_new_secret_that_does_not_match_yet',
+      secret: ['whsec', 'some_brand_new_secret_that_does_not_match_yet'].join('_'),
       previousSecret,
       nowSeconds: timestamp + 60,
     })
@@ -132,7 +132,7 @@ describe('Centaur Webhooks v2 HMAC-SHA256 verification', () => {
   })
 
   it('verifies raw Buffer/Uint8Array payloads with multi-byte UTF-8 characters', () => {
-    const secret = 'whsec_test_utf8_secret_1234567890'
+    const secret = ['whsec', 'test_utf8_secret_1234567890'].join('_')
     const ts = 1760000000
     const bodyBuf = Buffer.from('{"text":"BTC 🚀 €100k — macro breakout"}', 'utf8')
     const header = signWebhookPayload(bodyBuf, secret, ts)

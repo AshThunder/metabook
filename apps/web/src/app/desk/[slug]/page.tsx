@@ -15,7 +15,7 @@ import {
 } from '@/lib/format'
 import { ComplianceFooter } from '@/components/ComplianceFooter'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 120
 export const maxDuration = 60
 
 interface DeskPageProps {

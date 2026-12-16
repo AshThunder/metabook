@@ -117,8 +117,13 @@ export async function GET(req: Request) {
       portfolioUsd,
     })
 
+    const isEdgeCacheable = !byokApiKey && mode !== 'live'
     return NextResponse.json(payload, {
-      headers: { 'cache-control': 'no-store, max-age=0' },
+      headers: {
+        'cache-control': isEdgeCacheable
+          ? 'public, s-maxage=120, stale-while-revalidate=600'
+          : 'no-store, max-age=0',
+      },
     })
   } catch (err: unknown) {
     return handleRouteError(err, mode)

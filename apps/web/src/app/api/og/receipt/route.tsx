@@ -638,7 +638,7 @@ export async function GET(req: Request) {
     width: W,
     height: H,
     headers: {
-      'cache-control': 'public, max-age=60, s-maxage=120',
+      'cache-control': 'public, s-maxage=300, stale-while-revalidate=900',
     },
   })
 }

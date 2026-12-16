@@ -51,6 +51,28 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/og/receipt': ['./public/art/metabook-mascot.png'],
   },
+  async headers() {
+    return [
+      {
+        source: '/',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, s-maxage=120, stale-while-revalidate=600',
+          },
+        ],
+      },
+      {
+        source: '/desk/:slug*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, s-maxage=120, stale-while-revalidate=600',
+          },
+        ],
+      },
+    ]
+  },
   turbopack: {
     root: monorepoRoot,
     resolveAlias: {

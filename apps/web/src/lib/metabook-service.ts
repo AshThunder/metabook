@@ -125,6 +125,124 @@ export interface ComputeMetabookPayloadOptions {
   includeHyperliquid?: boolean
 }
 
+function slimAnalysisForTransport(analysis: ReturnType<typeof runMetabookAnalysis>) {
+  const { superteam, bayesian, alphaDecay, crowding, portfolio, backtest } = analysis
+
+  // 1. Keep active pod, naive pod, top calibrated traders, and top contrarians (<= 45 traders)
+  const keptTraderIdSet = new Set<number>([
+    ...superteam.activePod.traderIds,
+    ...superteam.naiveTopKPod.traderIds,
+    ...superteam.optimizedPod.traderIds,
+    ...(superteam.customPod?.traderIds ?? []),
+    ...bayesian.traders.slice(0, 35).map((t) => t.traderId),
+    ...alphaDecay.contrarianCandidates.slice(0, 6).map((t) => t.traderId),
+  ])
+
+  const slimBayesianTraders = bayesian.traders
+    .filter((t) => keptTraderIdSet.has(t.traderId))
+    .map((t) => ({
+      ...t,
+      // Omit verbose per-asset-class / per-regime nested maps unused by web UI (~300 KB saved)
+      classCompetence: {} as typeof t.classCompetence,
+      regimeSkills: {} as typeof t.regimeSkills,
+    }))
+  const slimBayesianById: typeof bayesian.byTraderId = {}
+  for (const t of slimBayesianTraders) {
+    slimBayesianById[t.traderId] = t
+  }
+
+  const slimAlphaTraders = alphaDecay.traders.filter((t) => keptTraderIdSet.has(t.traderId))
+  const slimAlphaById: typeof alphaDecay.byTraderId = {}
+  for (const t of slimAlphaTraders) {
+    slimAlphaById[t.traderId] = t
+  }
+
+  // 2. Trim pairwise correlation matrix from N×N (e.g. 208×208 = 43k floats!) to top 16×16
+  const cm = superteam.correlationMatrix
+  const cmIdxById = new Map<number, number>()
+  cm.traderIds.forEach((id, idx) => cmIdxById.set(id, idx))
+  const activeSet = new Set(superteam.activePod.traderIds)
+  const cmKeptIds = [
+    ...superteam.activePod.traderIds,
+    ...bayesian.traders.map((t) => t.traderId).filter((id) => !activeSet.has(id)),
+  ]
+    .filter((id) => cmIdxById.has(id))
+    .slice(0, 16)
+  const cmIndices = cmKeptIds.map((id) => cmIdxById.get(id)!)
+  const slimCorrelationMatrix = {
+    traderIds: cmKeptIds,
+    traderNames: cmIndices.map((i) => cm.traderNames[i] ?? `#${cm.traderIds[i]}`),
+    matrix: cmIndices.map((r) => cmIndices.map((c) => cm.matrix[r]?.[c] ?? 0)),
+  }
+
+  // 3. Keep all portfolio leg assets + top 36 highest-signal crowding assets (preserving quadrantCounts!)
+  const portfolioAssetIds = new Set(portfolio.legs.map((l) => l.assetId))
+  const prioritizedCrowding = [...crowding.assets].sort((a, b) => {
+    const aIn = portfolioAssetIds.has(a.assetId) ? 1 : 0
+    const bIn = portfolioAssetIds.has(b.assetId) ? 1 : 0
+    if (aIn !== bIn) return bIn - aIn
+    return (
+      Math.abs(b.socialConviction) +
+      Math.abs(b.derivativesCrowding) -
+      (Math.abs(a.socialConviction) + Math.abs(a.derivativesCrowding))
+    )
+  })
+  const slimCrowdingAssets = prioritizedCrowding.filter(
+    (a, idx) => portfolioAssetIds.has(a.assetId) || idx < 36,
+  )
+  const slimCrowdingById: typeof crowding.byAssetId = {}
+  for (const a of slimCrowdingAssets) {
+    slimCrowdingById[a.assetId] = a
+  }
+
+  // 4. Avoid double-serializing full 91-day equityCurve in BOTH backtest.strategies and backtest.byId
+  const slimStrategies = backtest.strategies.map((s) => ({
+    ...s,
+    equityCurve: [],
+  }))
+
+  return {
+    keptTraderIdSet,
+    keptAssetIdSet: new Set([
+      ...portfolioAssetIds,
+      ...slimCrowdingAssets.map((a) => a.assetId),
+    ]),
+    portfolioAssetIds,
+    analysis: {
+      ...analysis,
+      regime: {
+        ...analysis.regime,
+        timeline: analysis.regime.timeline.slice(-30),
+      },
+      bayesian: {
+        ...bayesian,
+        traders: slimBayesianTraders,
+        byTraderId: slimBayesianById,
+        openPositionAudits: [],
+      },
+      alphaDecay: {
+        ...alphaDecay,
+        traders: slimAlphaTraders,
+        byTraderId: slimAlphaById,
+        openPositionTimings: [],
+      },
+      superteam: {
+        ...superteam,
+        correlationMatrix: slimCorrelationMatrix,
+      },
+      crowding: {
+        ...crowding,
+        assets: slimCrowdingAssets,
+        byAssetId: slimCrowdingById,
+      },
+      backtest: {
+        ...backtest,
+        strategies: slimStrategies,
+      },
+    },
+  }
+}
+
 export async function computeMetabookPayload(
   options: ComputeMetabookPayloadOptions = {},
 ): Promise<MetabookApiResponse> {
@@ -134,7 +252,7 @@ export async function computeMetabookPayload(
     includeHyperliquid: options.includeHyperliquid ?? true,
   })
 
-  const analysis = runMetabookAnalysis(dataset, options.config)
+  const fullAnalysis = runMetabookAnalysis(dataset, options.config)
   const portfolioUsd =
     typeof options.portfolioUsd === 'number' &&
     Number.isFinite(options.portfolioUsd) &&
@@ -142,7 +260,7 @@ export async function computeMetabookPayload(
       ? Math.min(10_000_000, Math.round(options.portfolioUsd))
       : 100_000
 
-  const adapters = generateAllAdapters(dataset, analysis, {
+  const adapters = generateAllAdapters(dataset, fullAnalysis, {
     portfolioUsd,
     builderAddress: process.env.HYPERLIQUID_BUILDER_ADDRESS,
     builderFeeBps: process.env.HYPERLIQUID_BUILDER_FEE_BPS
@@ -150,38 +268,57 @@ export async function computeMetabookPayload(
       : undefined,
   })
 
-  const assets: AssetBrief[] = dataset.assets.map((asset) => {
-    const hlCoin = dataset.hyperliquid.assetIdToCoin[asset.id] ?? null
-    const hlMarket = hlCoin ? dataset.hyperliquid.markets[hlCoin] : undefined
-    const latestSeriesPx = dataset.priceSeries[asset.id]?.points.at(-1)?.close ?? null
-    return {
-      id: asset.id,
-      symbol: asset.symbol,
-      name: asset.name,
-      assetClass: asset.resolvedAssetClass,
-      hlCoin,
-      currentPrice: hlMarket?.markPx ?? latestSeriesPx,
-      fundingAnnualizedPct: hlMarket?.fundingAnnualizedPct ?? null,
-      openInterestUsd: hlMarket?.openInterestUsd ?? null,
-    }
-  })
+  const { analysis, keptAssetIdSet, keptTraderIdSet, portfolioAssetIds } =
+    slimAnalysisForTransport(fullAnalysis)
 
-  const traders: TraderBrief[] = dataset.traders.map((t) => ({
-    id: t.id,
-    name: t.name,
-    slug: t.slug,
-    handle: t.source?.handle ?? null,
-    platform: t.source?.platform ?? null,
-    profileUrl: sanitizeExternalUrl(t.source?.profileUrl),
-    audienceCount: t.source?.audienceCount ?? null,
-  }))
+  const assets: AssetBrief[] = dataset.assets
+    .filter((asset) => keptAssetIdSet.has(asset.id))
+    .map((asset) => {
+      const hlCoin = dataset.hyperliquid.assetIdToCoin[asset.id] ?? null
+      const hlMarket = hlCoin ? dataset.hyperliquid.markets[hlCoin] : undefined
+      const latestSeriesPx = dataset.priceSeries[asset.id]?.points.at(-1)?.close ?? null
+      return {
+        id: asset.id,
+        symbol: asset.symbol,
+        name: asset.name,
+        assetClass: asset.resolvedAssetClass,
+        hlCoin,
+        currentPrice: hlMarket?.markPx ?? latestSeriesPx,
+        fundingAnnualizedPct: hlMarket?.fundingAnnualizedPct ?? null,
+        openInterestUsd: hlMarket?.openInterestUsd ?? null,
+      }
+    })
+
+  const traders: TraderBrief[] = dataset.traders
+    .filter((t) => keptTraderIdSet.has(t.id))
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      slug: t.slug,
+      handle: t.source?.handle ?? null,
+      platform: t.source?.platform ?? null,
+      profileUrl: sanitizeExternalUrl(t.source?.profileUrl),
+      audienceCount: t.source?.audienceCount ?? null,
+    }))
+
+  const fullEvidence = buildEvidenceByAssetId(dataset)
+  const evidenceByAssetId: Record<number, SourceEvidenceItem[]> = {}
+  for (const assetId of portfolioAssetIds) {
+    const items = fullEvidence[assetId]
+    if (items && items.length > 0) {
+      evidenceByAssetId[assetId] = items.slice(0, 5).map((item) => ({
+        ...item,
+        text: item.text.length > 420 ? `${item.text.slice(0, 419)}…` : item.text,
+      }))
+    }
+  }
 
   return {
     provenance: dataset.provenance,
     analysis,
     assets,
     traders,
-    evidenceByAssetId: buildEvidenceByAssetId(dataset),
+    evidenceByAssetId,
     adapters,
     x402Catalog: X402_ENDPOINTS,
     serverApiKeyConfigured: Boolean(process.env.CENTAUR_API_KEY?.trim()),

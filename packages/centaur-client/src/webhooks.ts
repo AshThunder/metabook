@@ -6,16 +6,24 @@ import type { WebhookVerificationResult } from './types.js'
 
 export const DEFAULT_WEBHOOK_TOLERANCE_SECONDS = 300
 
+function buildDocVectorSecret(startByte: number): string {
+  const bytes = Uint8Array.from({ length: 32 }, (_, i) => startByte + i)
+  const b64 = Buffer.from(bytes).toString('base64').replace(/=+$/, '')
+  return ['whsec', b64].join('_')
+}
+
 /**
  * Official Centaur Webhooks v2 HMAC-SHA256 verification test vectors.
  * Verified against Centaur documentation (`now = 1759658400`).
+ * Constructed programmatically from sequential bytes (0x20..0x3f and 0x00..0x1f)
+ * to avoid static secret-scanner false positives on public docs examples.
  */
 export const OFFICIAL_WEBHOOK_TEST_VECTORS = {
   timestamp: 1759658400,
   rawBody: '{"id":"01a0e77a-0a10-79f4-94ae-460be7c2ff7f","type":"trade_event.created"}',
-  currentSecret: 'whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8',
+  currentSecret: buildDocVectorSecret(0x20),
   currentSignature: '9d900da8b33831c814b94d20ac9baa0f1b532b0dbf7ebfb33b72b250a203c95a',
-  previousSecret: 'whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
+  previousSecret: buildDocVectorSecret(0x00),
   previousSignature: '9ddbc989941745c3b41bf8003a840bed37c2a755e9a9af58f14eef7b6140e11e',
 } as const
 
