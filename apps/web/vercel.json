@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../.. && pnpm --filter @metabook/centaur-client build && pnpm --filter @metabook/quant-engine build && pnpm --filter @metabook/adapters build && pnpm --filter @metabook/mcp-server build && pnpm --filter @metabook/web build"
+}

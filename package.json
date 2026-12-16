@@ -1,0 +1,24 @@
+{
+  "name": "metabook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Metabook — Bayesian Superteam, Factor-Hedged Meta-Portfolio & Cross-Venue Execution Engine powered by Centaur.",
+  "packageManager": "pnpm@10.29.2",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @metabook/web dev",
+    "build": "pnpm --filter @metabook/centaur-client build && pnpm --filter @metabook/quant-engine build && pnpm --filter @metabook/adapters build && pnpm --filter @metabook/mcp-server build && pnpm --filter @metabook/web build",
+    "test": "pnpm --filter @metabook/centaur-client test && pnpm --filter @metabook/quant-engine test && pnpm --filter @metabook/adapters test && pnpm --filter @metabook/mcp-server test",
+    "test:e2e": "pnpm --filter @metabook/web test:e2e",
+    "typecheck": "pnpm --filter @metabook/centaur-client typecheck && pnpm --filter @metabook/quant-engine typecheck && pnpm --filter @metabook/adapters typecheck && pnpm --filter @metabook/mcp-server typecheck && pnpm --filter @metabook/web typecheck",
+    "mcp": "pnpm --silent --filter @metabook/mcp-server start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@metabook/adapters",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable strategy & execution adapters for Metabook (QuantConnect LEAN, Hummingbot V2, Hyperliquid Builder Code rebalance tickets, TradingAgents/ElizaOS/Virtuals/MCP).",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@metabook/centaur-client": "workspace:*",
+    "@metabook/quant-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

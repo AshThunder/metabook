@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-cream: #FFF9F0;
+  --color-card: #FFFFFF;
+  --color-butter: #FEF3C7;
+  --color-mint-soft: #ECFDF5;
+  --color-coral-soft: #FFF1F2;
+  --color-sky-soft: #E0F2FE;
+
+  --color-ink: #182230;
+  --color-ink-muted: #475569;
+  --color-ink-soft: #64748B;
+
+  --color-emerald-pop: #10B981;
+  --color-coral-pop: #F43F5E;
+  --color-gold-pop: #F59E0B;
+  --color-sky-pop: #0EA5E9;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #FFF9F0;
+  background-image: radial-gradient(rgba(24, 34, 48, 0.085) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: #182230;
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tactile Toy-Box Card & Button Component Primitives (layered so Tailwind utilities ALWAYS override cleanly) */
+  .toy-card {
+    background-color: #FFFFFF;
+    border: 2px solid #182230;
+    border-radius: 1rem;
+    box-shadow: 4px 4px 0 #182230;
+  }
+
+  .toy-card-sm {
+    background-color: #FFFFFF;
+    border: 2px solid #182230;
+    border-radius: 0.875rem;
+    box-shadow: 3px 3px 0 #182230;
+  }
+
+  .toy-btn {
+    border: 2px solid #182230;
+    border-bottom-width: 4px;
+    border-radius: 0.75rem;
+    font-weight: 700;
+    /* Transform-only transition: prevents mid-transition bg/text contrast flashes on tab switches */
+    transition: transform 75ms ease;
+  }
+
+  .toy-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+}
+
+/* Warm friendly scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFF9F0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+  border: 2px solid #FFF9F0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Playful chunky range slider */
+input[type="range"].quant-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #E2E8F0;
+  border: 1.5px solid #182230;
+  height: 8px;
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type="range"].quant-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #0EA5E9;
+  border: 2px solid #182230;
+  box-shadow: 0 2px 0 #182230;
+  cursor: pointer;
+}
+
+input[type="range"].quant-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #0EA5E9;
+  border: 2px solid #182230;
+  box-shadow: 0 2px 0 #182230;
+  cursor: pointer;
+}

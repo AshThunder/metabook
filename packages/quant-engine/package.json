@@ -1,0 +1,29 @@
+{
+  "name": "@metabook/quant-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "100% deterministic institutional quantitative engine for Metabook (Bayesian shrinkage, alpha-decay, Tetlock Superteam N_eff, crowding gate, factor-hedged Black-Litterman, Reach-vs-Skill thesis audit, walk-forward lag backtester).",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@metabook/centaur-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
